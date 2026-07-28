@@ -14,16 +14,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { useEffect, useReducer, useState } from "react";
 import boardReducer from "@/hooks/boardReducer";
-import { getBoards, saveBoards } from "@/lib/api";
+import { deleteBoard, getBoards, createBoard } from "@/lib/api";
 
 function BoardOverview() {
   const [name, setName] = useState("");
 
-  const [boards, dispatch] = useReducer(boardReducer, getBoards());
+  const [boards, dispatch] = useReducer(boardReducer, []);
 
   useEffect(() => {
-    saveBoards(boards);
-  }, [boards]);
+    getBoards().then((data) => dispatch({ type: "SET", data }));
+  }, []);
 
   return (
     <section className="w-full max-w-300 gap-4 flex flex-col ">
@@ -56,11 +56,13 @@ function BoardOverview() {
               <DialogClose
                 render={
                   <Button
-                    onClick={() => {
-                      dispatch({
-                        type: "ADD",
-                        data: { id: crypto.randomUUID(), name, columns: 3, tasks: [] },
+                    onClick={async () => {
+                      const newBoard = await createBoard({
+                        id: crypto.randomUUID(),
+                        name,
+                        columns: 3,
                       });
+                      dispatch({ type: "ADD", data: newBoard });
                       setName("");
                     }}
                   />
@@ -87,8 +89,9 @@ function BoardOverview() {
                 <CardAction>
                   <Button
                     variant="ghost"
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.preventDefault();
+                      await deleteBoard(b.id);
                       dispatch({ type: "DELETE", data: { id: b.id } });
                     }}>
                     <TrashIcon />

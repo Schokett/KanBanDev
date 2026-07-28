@@ -5,39 +5,42 @@ import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import TasksCard from "@/components/TaskCard";
 import type { Task } from "@/components/TaskCard";
-import type { Board } from "@/types/board.type";
-import { getBoards, saveBoards } from "@/lib/api";
+// import type { Board } from "@/types/board.type";
+import { createTask, deleteTask, getBoards, updateBoardName, updateTask } from "@/lib/api";
+import type { BoardLocalStorage } from "@/types/board.type";
 
 function BoardDetail() {
   const [boardName, setBoardName] = useState("Board");
   const [previousName, setPreviousName] = useState("");
-  const [isEditing, setIsEditing] = useState<Boolean>(false);
-  const [board, setBoard] = useState<Board>({ id: "", name: "", tasks: [], columns: 3 });
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [board, setBoard] = useState<BoardLocalStorage>({
+    id: "",
+    name: "",
+    tasks: [],
+    columns: 3,
+  });
   const { id } = useParams();
 
   useEffect(() => {
-    const boards = getBoards();
-    const currentBoard = boards.find((board) => board.id === id);
-    if (currentBoard) {
-      setBoard({
-        ...currentBoard,
-        tasks: currentBoard.tasks.map((t) => ({
-          ...t,
-          deadline: t.deadline ? new Date(t.deadline) : null,
-        })),
-      });
-      setBoardName(currentBoard.name);
-    }
-  }, []);
-
-  const confirmEditing = () => {
-    setIsEditing(false);
-    setBoard((prev) => {
-      const updated = { ...prev, name: boardName };
-      const boards = getBoards();
-      saveBoards(boards.map((b) => (b.id === updated.id ? updated : b)));
-      return updated;
+    getBoards().then((boards) => {
+      const currentBoard = boards.find((board) => board.id === id);
+      if (currentBoard) {
+        setBoard({
+          ...currentBoard,
+          tasks: currentBoard.tasks.map((t) => ({
+            ...t,
+            deadline: t.deadline ? new Date(t.deadline) : null,
+          })),
+        });
+        setBoardName(currentBoard.name);
+      }
     });
+  }, [id]);
+
+  const confirmEditing = async () => {
+    setIsEditing(false);
+    await updateBoardName(board.id, boardName);
+    setBoard((prev) => ({ ...prev, name: boardName }));
   };
 
   const startEditing = () => {
@@ -50,49 +53,34 @@ function BoardDetail() {
     setIsEditing(false);
   };
 
-  const handleDrop = (taskId: string, status: Task["status"]) => {
-    setBoard((prev) => {
-      const updated = {
-        ...prev,
-        tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)),
-      };
-      const boards = getBoards();
-      saveBoards(boards.map((b) => (b.id === updated.id ? updated : b)));
-      return updated;
-    });
+  const handleDrop = async (taskId: string, status: Task["status"]) => {
+    const updatedTask = { ...board.tasks.find((t) => t.id === taskId)!, status };
+    await updateTask(updatedTask);
+    setBoard((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === taskId ? updatedTask : t)),
+    }));
   };
 
-  const handleCreate = (task: Task) => {
-    setBoard((prev) => {
-      const updated = { ...prev, tasks: [...prev.tasks, task] };
-      const boards = getBoards();
-      saveBoards(boards.map((b) => (b.id === updated.id ? updated : b)));
-      return updated;
-    });
+  const handleCreate = async (task: Task) => {
+    await createTask(board.id, task);
+    setBoard((prev) => ({ ...prev, tasks: [...prev.tasks, task] }));
   };
 
-  const handleUpdate = (task: Task) => {
-    setBoard((prev) => {
-      const updated = {
-        ...prev,
-        tasks: prev.tasks.map((t) => (t.id === task.id ? task : t)),
-      };
-      const boards = getBoards();
-      saveBoards(boards.map((b) => (b.id === updated.id ? updated : b)));
-      return updated;
-    });
+  const handleUpdate = async (task: Task) => {
+    await updateTask(task);
+    setBoard((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === task.id ? task : t)),
+    }));
   };
 
-  const handleDelete = (taskId: string) => {
-    setBoard((prev) => {
-      const updated = {
-        ...prev,
-        tasks: prev.tasks.filter((t) => t.id !== taskId),
-      };
-      const boards = getBoards();
-      saveBoards(boards.map((b) => (b.id === updated.id ? updated : b)));
-      return updated;
-    });
+  const handleDelete = async (taskId: string) => {
+    await deleteTask(taskId);
+    setBoard((prev) => ({
+      ...prev,
+      tasks: prev.tasks.filter((t) => t.id !== taskId),
+    }));
   };
 
   return (
