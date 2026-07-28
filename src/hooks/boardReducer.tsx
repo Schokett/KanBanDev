@@ -1,9 +1,14 @@
 import type { Board } from "../types/board.type";
 
-type BoardState = { type: "ADD"; data: Board } | { type: "DELETE"; data: { id: string } };
+type BoardState =
+  | { type: "SET"; data: Board[] }
+  | { type: "ADD"; data: Board }
+  | { type: "DELETE"; data: { id: string } };
 
 function boardReducer(state: Board[], action: BoardState): Board[] {
   switch (action.type) {
+    case "SET":
+      return action.data;
     case "ADD":
       return [...state, action.data];
     case "DELETE":
